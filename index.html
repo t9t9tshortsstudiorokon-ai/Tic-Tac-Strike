@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Strike: Multiplayer Tic-Tac-Toe</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050510;
+            --panel-color: #0a0a1a;
+            --cyan-neon: #00f3ff;
+            --pink-neon: #ff00ff;
+            --purple-neon: #bc13fe;
+            --text-color: #e0e0e0;
+            --cyan-glow: 0 0 10px #00f3ff, 0 0 20px #00f3ff;
+            --pink-glow: 0 0 10px #ff00ff, 0 0 20px #ff00ff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #start-screen, #game-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+        }
+
+        .active { display: flex !important; }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            color: #fff;
+            text-shadow: 0 0 20px var(--purple-neon);
+        }
+
+        .btn {
+            padding: 15px 30px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            background: transparent;
+            color: var(--cyan-neon);
+            border: 2px solid var(--cyan-neon);
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: inset 0 0 10px var(--cyan-neon);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            background: var(--cyan-neon);
+            color: #000;
+            box-shadow: 0 0 30px var(--cyan-neon);
+        }
+
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .player-box {
+            padding: 10px;
+            border: 2px solid #333;
+            width: 45%;
+            text-align: center;
+            font-size: 0.8rem;
+        }
+
+        .box-x { border-color: var(--cyan-neon); color: var(--cyan-neon); }
+        .box-o { border-color: var(--pink-neon); color: var(--pink-neon); }
+        
+        .active-turn-x { box-shadow: var(--cyan-glow); background: rgba(0, 243, 255, 0.1); }
+        .active-turn-o { box-shadow: var(--pink-glow); background: rgba(255, 0, 255, 0.1); }
+
+        #status-text { margin-bottom: 20px; color: var(--purple-neon); font-weight: bold; }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 10px;
+            position: relative;
+        }
+
+        .cell {
+            background: var(--panel-color);
+            border: 1px solid var(--purple-neon);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            cursor: pointer;
+        }
+
+        .cell.x { color: var(--cyan-neon); text-shadow: var(--cyan-glow); animation: popIn 0.3s; }
+        .cell.o { color: var(--pink-neon); text-shadow: var(--pink-glow); animation: popIn 0.3s; }
+
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+
+        #win-line {
+            position: absolute;
+            background: white;
+            z-index: 10;
+            display: none;
+            border-radius: 5px;
+        }
+
+        .line-cyan { box-shadow: var(--cyan-glow); background: var(--cyan-neon) !important; }
+        .line-pink { box-shadow: var(--pink-glow); background: var(--pink-neon) !important; }
+
+        .controls { margin-top: 20px; display: none; gap: 10px; }
+
+        .pulse { animation: pulseGlow 1.5s infinite; }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 5px var(--purple-neon); }
+            50% { box-shadow: 0 0 20px var(--purple-neon); }
+        }
+
+        /* Chat UI */
+        #chat-container {
+            width: 100%;
+            margin-top: 20px;
+            background: var(--panel-color);
+            border: 1px solid #333;
+            height: 150px;
+            display: flex;
+            flex-direction: column;
+        }
+        #chat-messages { flex-grow: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 0.7rem; }
+        .msg { padding: 4px 8px; border-radius: 4px; max-width: 80%; }
+        .msg-x { align-self: flex-end; background: #003333; color: var(--cyan-neon); }
+        .msg-o { align-self: flex-start; background: #330033; color: var(--pink-neon); }
+        #chat-input-area { display: flex; border-top: 1px solid #333; }
+        #chat-input { flex-grow: 1; background: transparent; border: none; color: #fff; padding: 8px; outline: none; }
+        #chat-send { background: var(--purple-neon); color: #fff; border: none; padding: 0 15px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="active">
+        <h1>NEON STRIKE</h1>
+        <button class="btn" id="start-btn">Find Match</button>
+        <p id="lobby-status" style="font-size: 0.7rem; color: #666;">Ready for transmission...</p>
+    </div>
+
+    <div id="game-screen">
+        <div class="player-info">
+            <div id="box-x" class="player-box box-x">PLAYER X</div>
+            <div id="box-o" class="player-box box-o">PLAYER O</div>
+        </div>
+        <div id="status-text">CONNECTING...</div>
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+            <div id="win-line"></div>
+        </div>
+        <div class="controls" id="game-controls">
+            <button class="btn" id="rematch-btn">Rematch</button>
+            <button class="btn" id="end-btn" style="border-color: #f00; color: #f00;">Exit</button>
+        </div>
+        <div id="chat-container">
+            <div id="chat-messages"></div>
+            <div id="chat-input-area">
+                <input type="text" id="chat-input" placeholder="Enter message..." autocomplete="off">
+                <button id="chat-send">SEND</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+  apiKey: "AIzaSyAZRraGQnpsmi7S1pp9OdokuBL19GIQ9XI",
+  authDomain: "tic-tac-strike-25560.firebaseapp.com",
+  databaseURL: "https://tic-tac-strike-25560-default-rtdb.firebaseio.com",
+  projectId: "tic-tac-strike-25560",
+  storageBucket: "tic-tac-strike-25560.firebasestorage.app",
+  messagingSenderId: "741332340558",
+  appId: "1:741332340558:web:a1b5199d9ff629f460181f"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let playerId = null;
+        let gameId = null;
+        let playerSymbol = null;
+        let isMyTurn = false;
+        let myLobbyRef = null;
+
+        const startBtn = document.getElementById('start-btn');
+        const statusText = document.getElementById('status-text');
+        const lobbyStatus = document.getElementById('lobby-status');
+        const cells = document.querySelectorAll('.cell');
+        const chatMessages = document.getElementById('chat-messages');
+
+        // --- Matchmaking ---
+        startBtn.addEventListener('click', () => {
+            // Generate a fresh ID every time we search for a game
+            playerId = 'p_' + Math.random().toString(36).substr(2, 9);
+            startBtn.disabled = true;
+            lobbyStatus.innerText = "Searching for pilots...";
+            findMatch();
+        });
+
+        function findMatch() {
+            const lobbyRef = db.ref('waitingPlayers');
+            
+            lobbyRef.once('value', (snapshot) => {
+                const players = snapshot.val();
+                let opponentKey = null;
+
+                if (players) {
+                    opponentKey = Object.keys(players)[0];
+                }
+
+                if (!opponentKey) {
+                    // Be the first player
+                    myLobbyRef = lobbyRef.push({ id: playerId });
+                    myLobbyRef.onDisconnect().remove();
+
+                    // Listen for match
+                    db.ref('games').on('child_added', function handleNewGame(gameSnap) {
+                        const game = gameSnap.val();
+                        if (game.players.X === playerId) {
+                            gameId = gameSnap.key;
+                            playerSymbol = 'X';
+                            myLobbyRef.remove();
+                            db.ref('games').off('child_added', handleNewGame);
+                            initGame();
+                        }
+                    });
+                } else {
+                    // Match with existing player
+                    const opponentId = players[opponentKey].id;
+                    const newGameId = 'game_' + Date.now();
+                    
+                    const gameData = {
+                        board: Array(9).fill(""),
+                        turn: 'X',
+                        players: { X: opponentId, O: playerId },
+                        rematch: { X: false, O: false },
+                        status: 'active'
+                    };
+
+                    db.ref('games/' + newGameId).set(gameData).then(() => {
+                        gameId = newGameId;
+                        playerSymbol = 'O';
+                        db.ref('waitingPlayers/' + opponentKey).remove();
+                        initGame();
+                    });
+                }
+            });
+        }
+
+        // --- Game System ---
+        function initGame() {
+            document.getElementById('start-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            chatMessages.innerHTML = ''; 
+
+            const gameRef = db.ref('games/' + gameId);
+            
+            gameRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (!data) {
+                    // Opponent deleted the game
+                    alert("Opponent disconnected or game ended.");
+                    exitGame();
+                    return;
+                }
+                renderBoard(data);
+            });
+
+            db.ref('chats/' + gameId).on('child_added', (snapshot) => {
+                const msg = snapshot.val();
+                const div = document.createElement('div');
+                div.className = `msg msg-${msg.symbol.toLowerCase()}`;
+                div.innerText = `${msg.symbol}: ${msg.text}`;
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            });
+        }
+
+        function renderBoard(data) {
+            isMyTurn = (data.turn === playerSymbol && data.status === 'active');
+            
+            cells.forEach((cell, i) => {
+                cell.innerText = data.board[i];
+                cell.className = 'cell' + (data.board[i] ? ' ' + data.board[i].toLowerCase() : '');
+            });
+
+            document.getElementById('box-x').className = 'player-box box-x' + (data.turn === 'X' ? ' active-turn-x' : '');
+            document.getElementById('box-o').className = 'player-box box-o' + (data.turn === 'O' ? ' active-turn-o' : '');
+
+            if (data.status === 'active') {
+                statusText.innerText = isMyTurn ? "YOUR TURN" : "WAITING FOR OPPONENT...";
+                document.getElementById('game-controls').style.display = 'none';
+                document.getElementById('win-line').style.display = 'none';
+            } else {
+                statusText.innerText = data.status === 'draw' ? "DRAW" : (data.winner === playerSymbol ? "VICTORY" : "DEFEAT");
+                document.getElementById('game-controls').style.display = 'flex';
+                if (data.winPattern) drawWinLine(data.winPattern, data.winner);
+                
+                // Rematch pulse
+                const opponentSymbol = playerSymbol === 'X' ? 'O' : 'X';
+                document.getElementById('rematch-btn').className = (data.rematch[opponentSymbol] && !data.rematch[playerSymbol]) ? 'btn pulse' : 'btn';
+                document.getElementById('rematch-btn').innerText = data.rematch[playerSymbol] ? "READY..." : "REMATCH";
+            }
+        }
+
+        cells.forEach(cell => {
+            cell.addEventListener('click', () => {
+                const idx = cell.getAttribute('data-index');
+                if (isMyTurn && cell.innerText === "") {
+                    makeMove(idx);
+                }
+            });
+        });
+
+        function makeMove(index) {
+            db.ref('games/' + gameId).once('value', (snap) => {
+                const data = snap.val();
+                const newBoard = [...data.board];
+                newBoard[index] = playerSymbol;
+
+                const winPattern = checkWin(newBoard);
+                let updates = { board: newBoard, turn: playerSymbol === 'X' ? 'O' : 'X' };
+
+                if (winPattern) {
+                    updates.status = 'win';
+                    updates.winner = playerSymbol;
+                    updates.winPattern = winPattern;
+                } else if (!newBoard.includes("")) {
+                    updates.status = 'draw';
+                }
+
+                db.ref('games/' + gameId).update(updates);
+            });
+        }
+
+        function checkWin(b) {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return wins.find(p => b[p[0]] && b[p[0]] === b[p[1]] && b[p[0]] === b[p[2]]);
+        }
+
+        function drawWinLine(p, winner) {
+            const b = document.getElementById('board').getBoundingClientRect();
+            const s = cells[p[0]].getBoundingClientRect();
+            const e = cells[p[2]].getBoundingClientRect();
+            const line = document.getElementById('win-line');
+            const x1 = s.left + s.width/2 - b.left, y1 = s.top + s.height/2 - b.top;
+            const x2 = e.left + e.width/2 - b.left, y2 = e.top + e.height/2 - b.top;
+            const dist = Math.sqrt(Math.pow(x2-x1,2) + Math.pow(y2-y1,2));
+            line.style.width = dist+'px'; line.style.height = '5px';
+            line.style.left = x1+'px'; line.style.top = y1+'px';
+            line.style.transform = `rotate(${Math.atan2(y2-y1, x2-x1)*180/Math.PI}deg)`;
+            line.style.transformOrigin = '0 50%'; line.style.display = 'block';
+            line.className = winner === 'X' ? 'line-cyan' : 'line-pink';
+        }
+
+        // --- Controls ---
+        document.getElementById('rematch-btn').addEventListener('click', () => {
+            const ref = db.ref(`games/${gameId}/rematch/${playerSymbol}`);
+            ref.set(true);
+            db.ref(`games/${gameId}`).once('value', (snap) => {
+                const d = snap.val();
+                if (d.rematch.X && d.rematch.O) {
+                    db.ref(`games/${gameId}`).update({
+                        board: Array(9).fill(""), turn: 'X', status: 'active', winner: null, winPattern: null, rematch: {X:false, O:false}
+                    });
+                }
+            });
+        });
+
+        document.getElementById('end-btn').addEventListener('click', exitGame);
+
+        function exitGame() {
+            if (gameId) {
+                db.ref('games/' + gameId).off();
+                db.ref('chats/' + gameId).off();
+                db.ref('games/' + gameId).remove();
+                db.ref('chats/' + gameId).remove();
+            }
+            location.reload(); // Refresh to ensure complete clean slate
+        }
+
+        // --- Chat ---
+        function sendMsg() {
+            const val = document.getElementById('chat-input').value.trim();
+            if (val && gameId) {
+                db.ref('chats/' + gameId).push({ symbol: playerSymbol, text: val });
+                document.getElementById('chat-input').value = '';
+            }
+        }
+        document.getElementById('chat-send').addEventListener('click', sendMsg);
+        document.getElementById('chat-input').addEventListener('keypress', (e) => { if(e.key==='Enter') sendMsg(); });
+
+    </script>
+</body>
+</html>
